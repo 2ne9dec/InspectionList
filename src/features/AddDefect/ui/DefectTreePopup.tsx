@@ -15,7 +15,7 @@ interface DefectTreePopupProps {
   onClose: () => void;
   /** Режим множественного выбора — попап не закрывается после клика */
   multiSelect?: boolean;
-  /** Выбранные id (только для multiSelect) */
+  /** Выбранные id — подсвечиваются в списке дефектов */
   selectedIds?: ReadonlySet<number>;
   /** Вызывается при изменении выборки (только для multiSelect) */
   onSelectionChange?: (ids: Set<number>) => void;
@@ -127,7 +127,6 @@ export const DefectTreePopup = memo((props: DefectTreePopupProps) => {
             step={mobileStep}
             activeElemName={activeElemName}
             countByElement={countByElement}
-            multiSelect={multiSelect}
             selectedIds={selectedIds}
             onElemTap={handleElemTap}
             onBack={() => setMobileStep('elem')}
@@ -150,7 +149,6 @@ export const DefectTreePopup = memo((props: DefectTreePopupProps) => {
         countByElement={countByElement}
         rightPos={rightPos}
         defects={filteredDefects}
-        multiSelect={multiSelect}
         selectedIds={selectedIds}
         onElemHover={handleElemHover}
         onDefectClick={handleDefectClick}

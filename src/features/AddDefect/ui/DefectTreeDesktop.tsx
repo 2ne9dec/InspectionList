@@ -12,7 +12,6 @@ interface DefectTreeDesktopProps {
   countByElement: Record<number, number>;
   rightPos: { top: number; left: number } | null;
   defects: ReadonlyArray<DefectType>;
-  multiSelect: boolean;
   selectedIds?: ReadonlySet<number>;
   onElemHover: (el: Element, e: React.MouseEvent<HTMLButtonElement>) => void;
   onDefectClick: (defect: DefectType) => void;
@@ -28,7 +27,6 @@ export const DefectTreeDesktop = memo(({
   countByElement,
   rightPos,
   defects,
-  multiSelect,
   selectedIds,
   onElemHover,
   onDefectClick,
@@ -68,7 +66,7 @@ export const DefectTreeDesktop = memo(({
             <button
               key={defect.id}
               type='button'
-              className={`${cls.defectItem}${multiSelect && selectedIds?.has(defect.id) ? ' ' + cls.active : ''}`}
+              className={`${cls.defectItem}${selectedIds?.has(defect.id) ? ' ' + cls.active : ''}`}
               onClick={() => onDefectClick(defect)}
             >
               <span className={cls.defectName}>

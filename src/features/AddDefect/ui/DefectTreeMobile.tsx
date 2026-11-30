@@ -11,7 +11,6 @@ interface DefectTreeMobileProps {
   step: 'elem' | 'defect';
   activeElemName: string;
   countByElement: Record<number, number>;
-  multiSelect: boolean;
   selectedIds?: ReadonlySet<number>;
   onElemTap: (el: Element) => void;
   onBack: () => void;
@@ -28,7 +27,6 @@ export const DefectTreeMobile = memo((props: DefectTreeMobileProps) => {
     step,
     activeElemName,
     countByElement,
-    multiSelect,
     selectedIds,
     onElemTap,
     onBack,
@@ -74,7 +72,7 @@ export const DefectTreeMobile = memo((props: DefectTreeMobileProps) => {
               <button
                 key={defect.id}
                 type="button"
-                className={`${cls.defectItem}${multiSelect && selectedIds?.has(defect.id) ? ' ' + cls.active : ''}`}
+                className={`${cls.defectItem}${selectedIds?.has(defect.id) ? ' ' + cls.active : ''}`}
                 onClick={() => onDefectClick(defect)}
               >
                 <span className={cls.defectName}>

@@ -17,8 +17,7 @@ export const DefectTypeFilter = memo(({
   defectTypes,
   selectedIds,
   onChange,
-}: DefectTypeFilterProps) => {
-  const [popupOpen, setPopupOpen] = useState(false);
+}: DefectTypeFilterProps) => {  const [popupOpen, setPopupOpen] = useState(false);
   const [anchor, setAnchor] = useState({ top: 0, left: 0 });
 
   const buttonLabel = useMemo(() => {
@@ -67,11 +66,9 @@ export const DefectTypeFilter = memo(({
           elements={elements}
           defectTypes={defectTypes}
           anchor={anchor}
-          onSelect={() => {}}
+          onSelect={(defect) => onChange(new Set([defect.id]))}
           onClose={() => setPopupOpen(false)}
-          multiSelect
           selectedIds={selectedIds}
-          onSelectionChange={(ids) => onChange(new Set(ids))}
         />
       )}
     </>
