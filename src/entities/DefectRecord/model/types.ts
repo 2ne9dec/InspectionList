@@ -75,3 +75,22 @@ export interface DefectCount {
   active: number;
   fixed: number;
 }
+
+/** Действие в журнале изменений дефекта. */
+export type DefectHistoryAction = 'create' | 'edit' | 'fix' | 'unfix' | 'delete';
+
+/** Запись журнала изменений дефектов листка. */
+export interface DefectHistoryEntry {
+  id: number;
+  sheetId: number;
+  defectId: number | null;
+  action: DefectHistoryAction;
+  actorId: string | null;
+  actorName: string | null;
+  actorRole: string | null;
+  /** Подпись дефекта на момент события: «Опора 12 → Скол». */
+  defectLabel: string | null;
+  details: string | null;
+  /** ISO-время события. */
+  changedAt: string;
+}

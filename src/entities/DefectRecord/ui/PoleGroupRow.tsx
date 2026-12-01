@@ -24,6 +24,8 @@ interface PoleGroupRowProps {
   onRowClick?: (defect: DefectRecordFull) => void;
   onDelete: (id: number) => void;
   onDeleteAll: (ids: number[]) => void;
+  /** Вернуть устранённый дефект в активные. */
+  onUnfix?: (id: number) => void;
   /** Исправить ошибочно внесённый дефект. */
   onEdit?: (defect: DefectRecordFull) => void;
   /** Доступные действия (по правам роли); недоступные пункты меню скрыты. */
@@ -46,6 +48,7 @@ export const PoleGroupRow = memo((props: PoleGroupRowProps) => {
     onCopy,
     onDelete,
     onDeleteAll,
+    onUnfix,
     onEdit,
     onRowClick,
     defectStartIndex = 0,
@@ -75,6 +78,18 @@ export const PoleGroupRow = memo((props: PoleGroupRowProps) => {
     if (!isFixed && canFix) {
       items.push({ id: 'fix', label: 'Устранить все', onClick: () => onFix(locationKey) });
     }
+    if (isFixed && canFix && onUnfix) {
+      for (const record of records) {
+        const suffix = records.length > 1
+          ? `: ${record.defectName}${record.phaseName ? ` (${record.phaseName})` : ''}`
+          : '';
+        items.push({
+          id: `unfix-${record.id}`,
+          label: `Вернуть в работу${suffix}`,
+          onClick: () => onUnfix(record.id),
+        });
+      }
+    }
     if (canCopy) items.push({ id: 'copy', label: 'Копировать', onClick: () => onCopy(locationKey) });
     // Исправление доступно для каждого дефекта группы, а не только когда он один.
     // На опоре обычно несколько дефектов — раньше пункт «Исправить дефект»
@@ -98,7 +113,7 @@ export const PoleGroupRow = memo((props: PoleGroupRowProps) => {
       onClick: () => onDeleteAll(records.map((r) => r.id)),
     });
     return items;
-  }, [isFixed, locationKey, onFix, onCopy, onDeleteAll, records, canFix, canCopy, canDelete, editable, onEdit]);
+  }, [isFixed, locationKey, onFix, onCopy, onDeleteAll, records, canFix, canCopy, canDelete, editable, onEdit, onUnfix]);
 
   return (
     <>
@@ -160,6 +175,7 @@ export const PoleGroupRow = memo((props: PoleGroupRowProps) => {
             onCopy={onCopy}
             onDelete={onDelete}
             onDeleteAll={onDeleteAll}
+            onUnfix={onUnfix}
             onEdit={onEdit}
             onRowClick={onRowClick}
             canFix={canFix}

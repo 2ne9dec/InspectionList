@@ -2,7 +2,7 @@ import { memo, useState, useCallback } from 'react';
 import { useParams } from 'react-router-dom';
 import { DynamicModuleLoader } from '@/app/providers/StoreProvider';
 import type { ReducersList } from '@/app/providers/StoreProvider';
-import { useDeleteDefect, getLocationKey } from '@/entities/DefectRecord';
+import { useDeleteDefect, getLocationKey, useUnfixDefect } from '@/entities/DefectRecord';
 import type { DefectRecordFull } from '@/entities/DefectRecord';
 import { fixDefectActions } from '@/features/FixDefect';
 import { copyDefectActions } from '@/features/CopyDefect';
@@ -10,6 +10,7 @@ import { DefectTable } from '@/widgets/DefectTable';
 import { AddDefectBar, EditDefectModal, addDefectReducer } from '@/features/AddDefect';
 import { FixDefectModal, fixDefectReducer } from '@/features/FixDefect';
 import { CopyDefectModal, copyDefectReducer } from '@/features/CopyDefect';
+import { DefectHistoryModal } from '@/features/DefectHistory';
 import { PageLoader } from '@/widgets/PageLoader';
 import { ConfirmModal } from '@/shared/ui';
 import { DefectSidebar } from '@/features/DefectSidebar';
@@ -40,10 +41,12 @@ const OnlineSheetDetail = memo(({ sheetId }: { sheetId: number }) => {
   }, []);
   const handleCloseEdit = useCallback(() => setEditingDefect(null), []);
   const [showTimeline,  setShowTimeline]  = useState(false);
+  const [showHistory,   setShowHistory]   = useState(false);
 
   const { openModal: openFixModal }  = fixDefectActions.useActions();
   const { openModal: openCopyModal } = copyDefectActions.useActions();
   const { handleDelete: deleteDefectById, confirmProps } = useDeleteDefect();
+  const { handleUnfix, confirmProps: unfixConfirmProps } = useUnfixDefect();
 
   const handleFocusAdd = useCallback(() => {
     const el = document.getElementById('add-pole') as HTMLInputElement | null;
@@ -64,6 +67,18 @@ const OnlineSheetDetail = memo(({ sheetId }: { sheetId: number }) => {
     const ok = await deleteDefectById(defectId);
     if (ok) setSidebarDefect(null);
   }, [deleteDefectById]);
+
+  const handleUnfixOne = useCallback((defectId: number) => {
+    void handleUnfix(defectId);
+  }, [handleUnfix]);
+
+  const handleSidebarUnfix = useCallback(async (defectId: number) => {
+    const ok = await handleUnfix(defectId);
+    if (ok) setSidebarDefect(null);
+  }, [handleUnfix]);
+
+  const handleOpenHistory  = useCallback(() => setShowHistory(true), []);
+  const handleCloseHistory = useCallback(() => setShowHistory(false), []);
 
   const handleSaveInspector = useCallback((id: number, value: string) => {
     setSidebarDefect((prev) => prev && prev.id === id ? { ...prev, inspectorFind: value } : prev);
@@ -87,6 +102,7 @@ const OnlineSheetDetail = memo(({ sheetId }: { sheetId: number }) => {
           totalCount={totalCount}
           canExport={can('export.excel')}
           onToggleTimeline={handleToggleTimeline}
+          onShowHistory={handleOpenHistory}
         />
 
         {can('defects.create') && (
@@ -106,6 +122,7 @@ const OnlineSheetDetail = memo(({ sheetId }: { sheetId: number }) => {
             onRowClick={setSidebarDefect}
             onFix={openFixModal}
             onCopy={openCopyModal}
+            onUnfix={handleUnfixOne}
             onEdit={handleEditDefect}
             canFix={can('defects.fix')}
             canCopy={can('defects.create')}
@@ -119,6 +136,7 @@ const OnlineSheetDetail = memo(({ sheetId }: { sheetId: number }) => {
             defect={sidebarDefect}
             onClose={handleCloseSidebar}
             onFix={handleSidebarFix}
+            onUnfix={handleSidebarUnfix}
             onDelete={handleSidebarDelete}
             onEdit={handleEditDefect}
             onSaveInspector={handleSaveInspector}
@@ -140,7 +158,9 @@ const OnlineSheetDetail = memo(({ sheetId }: { sheetId: number }) => {
           onClose={handleCloseEdit}
         />
         <CopyDefectModal sheetId={sheetId} poleStart={sheetFull.poleStart} poleEnd={sheetFull.poleEnd} />
+        <DefectHistoryModal sheetId={sheetId} isOpen={showHistory} onClose={handleCloseHistory} />
         <ConfirmModal {...confirmProps} />
+        <ConfirmModal {...unfixConfirmProps} />
       </div>
     </DynamicModuleLoader>
   );

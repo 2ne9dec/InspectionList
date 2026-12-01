@@ -14,6 +14,7 @@ interface DefectTableBodyProps {
   onCopy: (key: string) => void;
   onDelete: (id: number) => void;
   onDeleteAll: (ids: number[]) => void;
+  onUnfix?: (id: number) => void;
   onEdit?: (defect: DefectRecordFull) => void;
   onRowClick?: (defect: DefectRecordFull) => void;
   canFix: boolean;
@@ -33,6 +34,7 @@ export const DefectTableBody = memo(({
   onCopy,
   onDelete,
   onDeleteAll,
+  onUnfix,
   onEdit,
   onRowClick,
   canFix,
@@ -63,6 +65,7 @@ export const DefectTableBody = memo(({
             onCopy={onCopy}
             onDelete={onDelete}
             onDeleteAll={onDeleteAll}
+            onUnfix={onUnfix}
             onEdit={onEdit}
             onRowClick={onRowClick}
             canFix={canFix}

@@ -2,7 +2,7 @@ import { memo } from 'react';
 import { formatDate } from '@/shared/lib/helpers/formatDate';
 import type { DefectRecordFull } from '@/entities/DefectRecord';
 import { Button, Input, Textarea } from '@/shared/ui';
-import { IconTasks, IconCheck, IconTrash, IconEdit } from '@/shared/ui/Icons';
+import { IconTasks, IconCheck, IconTrash, IconEdit, IconUndo } from '@/shared/ui/Icons';
 import type { DefectSidebarState } from '../model/useDefectSidebar';
 import cls from './DefectSidebar.module.scss';
 
@@ -14,6 +14,7 @@ interface DefectSidebarDetailsProps {
   canDelete: boolean;
   onEdit?: (defect: DefectRecordFull) => void;
   onFix?: (id: number) => void;
+  onUnfix?: (id: number) => void;
   onDelete?: (id: number) => void;
   onClose: () => void;
 }
@@ -27,6 +28,7 @@ export const DefectSidebarDetails = memo(({
   canDelete,
   onEdit,
   onFix,
+  onUnfix,
   onDelete,
   onClose,
 }: DefectSidebarDetailsProps) => {
@@ -131,6 +133,16 @@ export const DefectSidebarDetails = memo(({
           )}
         </dd>
       </dl>
+
+      {defect.isFixed && canFix && onUnfix && (
+        <div className={cls.actions}>
+          <Button variant='secondary' size='s' fullWidth
+            leftIcon={<IconUndo size={13} />}
+            onClick={() => onUnfix(defect.id)}>
+            Вернуть в работу
+          </Button>
+        </div>
+      )}
 
       {!defect.isFixed && (canFix || canDelete || (canEdit && onEdit)) && (
         <div className={cls.actions}>

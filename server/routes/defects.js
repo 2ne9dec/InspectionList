@@ -19,6 +19,12 @@ const { query, execute, queryOne, nextId } = require('../lib/fbDb');
 const { canAccessLine, canAccessFilial, lineWhereClause } = require('../lib/tenancy');
 const { requirePermission, hasPermission } = require('../lib/permissions');
 const { normalizeIsoDate } = require('../lib/dates');
+const {
+  resolveActor,
+  recordDefectHistory,
+  buildDefectLabel,
+  changedFieldLabels,
+} = require('../lib/defectHistory');
 
 const NO_DEFECT_ID = 117; // маркер «дефекты отсутствуют» — не считается дефектом
 
@@ -183,6 +189,38 @@ const SELECT_DEFECT = `
          MASTER_NAME, FIX_WORK_VOLUME, CUSTOM_NAME, SAP_CODE
   FROM DEFECT_RECORDS`;
 
+/** Название вида дефекта для истории. */
+async function defectTypeName(defectId) {
+  if (defectId == null) return null;
+  const row = await queryOne('SELECT NAME FROM DEFECT_TYPES WHERE ID = ?', [Number(defectId)]);
+  return row?.name ?? null;
+}
+
+/** Маппер строки истории изменений. */
+function toHistory(r) {
+  return {
+    id:          r.id,
+    sheetId:     r.sheet_id,
+    defectId:    r.defect_id ?? null,
+    action:      r.action,
+    actorId:     r.actor_id ?? null,
+    actorName:   r.actor_name ?? null,
+    actorRole:   r.actor_role ?? null,
+    defectLabel: r.defect_label ?? null,
+    details:     r.details ?? null,
+    changedAt:   r.changed_at instanceof Date ? r.changed_at.toISOString() : r.changed_at,
+  };
+}
+
+/** История не должна ломать основное действие, если запись не удалась. */
+async function recordHistorySafely(payload) {
+  try {
+    await recordDefectHistory(payload);
+  } catch (err) {
+    console.error('[defectHistory] record failed:', err.message);
+  }
+}
+
 /**
  * SAP-код опоры = SAP-код линии. Заполняем только для Жлобинских ЭС,
  * в остальных филиалах поле остаётся пустым.
@@ -314,7 +352,19 @@ router.post('/defectRecords', requirePermission('defects.create'), async (req, r
     );
 
     const row = await queryOne(SELECT_DEFECT + ' WHERE ID = ?', [id]);
-    res.status(201).json(toDefect(row));
+    const defect = toDefect(row);
+
+    const typeName = await defectTypeName(defect.defectId);
+    const actor = await resolveActor(req);
+    await recordHistorySafely({
+      sheetId,
+      defectId: id,
+      action: 'create',
+      actor,
+      defectLabel: buildDefectLabel({ ...defect, defectName: typeName }),
+    });
+
+    res.status(201).json(defect);
   } catch (err) {
     console.error('[ERROR]', req.method, req.path, err.message);
     res.status(500).json({ error: 'Внутренняя ошибка сервера' });
@@ -350,13 +400,15 @@ router.patch('/defectRecords/:id', async (req, res) => {
 
     // Проверяем доступ через линию дефекта
     const existing = await queryOne(
-      `SELECT d.ID, d.LINE_ID, d.SHEET_ID, d.POLE_NUMBER, d.SPAN_RANGE, d.DEFECT_ID,
-              d.PHASE_ID, d.CUSTOM_NAME, d.IS_FIXED, s.FILIAL_ID
+      `SELECT d.*, s.FILIAL_ID
        FROM DEFECT_RECORDS d LEFT JOIN INSPECTION_SHEETS s ON s.ID = d.SHEET_ID WHERE d.ID = ?`, [id],
     );
     if (!existing) return res.status(404).json({ error: 'Not found' });
     if (!canAccessLine(req, existing.line_id) || !canAccessFilial(req, existing.filial_id))
       return res.status(403).json({ error: 'Доступ запрещён' });
+
+    // Полная карточка «до» — даты в том же строковом виде, что и «после».
+    const before = toDefect(await queryOne(SELECT_DEFECT + ' WHERE ID = ?', [id]));
 
     // Исправление ошибочно внесённого дефекта: только пока он не устранён
     let core = {};
@@ -401,7 +453,40 @@ router.patch('/defectRecords/:id', async (req, res) => {
     await execute(`UPDATE DEFECT_RECORDS SET ${sets.join(', ')} WHERE ID = ?`, params);
 
     const row = await queryOne(SELECT_DEFECT + ' WHERE ID = ?', [id]);
-    res.json(toDefect(row));
+    const after = toDefect(row);
+
+    // История: устранение, возврат в работу или обычное изменение.
+    let action = 'edit';
+    if (!before.isFixed && after.isFixed) action = 'fix';
+    else if (before.isFixed && !after.isFixed) action = 'unfix';
+
+    const changed = changedFieldLabels(before, after);
+    let details = null;
+    if (action === 'fix') {
+      const parts = [];
+      if (after.dateFixed) parts.push(`Дата: ${after.dateFixed}`);
+      if (after.inspectorFix) parts.push(`Устранил: ${after.inspectorFix}`);
+      details = parts.join(', ') || null;
+    } else if (action === 'unfix') {
+      details = 'Дефект возвращён в активные';
+    } else if (changed.length > 0) {
+      details = `Изменено: ${changed.join(', ')}`;
+    }
+
+    if (action !== 'edit' || changed.length > 0) {
+      const typeName = await defectTypeName(after.defectId);
+      const actor = await resolveActor(req);
+      await recordHistorySafely({
+        sheetId:    after.sheetId,
+        defectId:   id,
+        action,
+        actor,
+        defectLabel: buildDefectLabel({ ...after, defectName: typeName }),
+        details,
+      });
+    }
+
+    res.json(after);
   } catch (err) {
     console.error('[ERROR]', req.method, req.path, err.message);
     res.status(500).json({ error: 'Внутренняя ошибка сервера' });
@@ -412,11 +497,30 @@ router.patch('/defectRecords/:id', async (req, res) => {
 router.delete('/defectRecords/:id', requirePermission('defects.delete'), async (req, res) => {
   try {
     const id = Number(req.params.id);
-    const row = await queryOne('SELECT d.ID, d.LINE_ID, s.FILIAL_ID FROM DEFECT_RECORDS d LEFT JOIN INSPECTION_SHEETS s ON s.ID = d.SHEET_ID WHERE d.ID = ?', [id]);
+    const row = await queryOne(
+      `SELECT d.*, s.FILIAL_ID
+         FROM DEFECT_RECORDS d LEFT JOIN INSPECTION_SHEETS s ON s.ID = d.SHEET_ID
+        WHERE d.ID = ?`, [id],
+    );
     if (!row) return res.status(404).json({ error: 'Not found' });
     if (!canAccessLine(req, row.line_id) || !canAccessFilial(req, row.filial_id))
       return res.status(403).json({ error: 'Доступ запрещён' });
+
+    const defect = toDefect(row);
+    const typeName = await defectTypeName(defect.defectId);
+    const actor = await resolveActor(req);
+
     await execute('DELETE FROM DEFECT_RECORDS WHERE ID = ?', [id]);
+
+    await recordHistorySafely({
+      sheetId:    defect.sheetId,
+      defectId:   id,
+      action:     'delete',
+      actor,
+      defectLabel: buildDefectLabel({ ...defect, defectName: typeName }),
+      details:    defect.isFixed ? 'Удалён устранённый дефект' : 'Удалён активный дефект',
+    });
+
     res.status(200).json({});
   } catch (err) {
     console.error('[ERROR]', req.method, req.path, err.message);
@@ -436,6 +540,49 @@ router.delete('/defectRecordsBySheet/:sheetId', requirePermission('defects.delet
       return res.status(403).json({ error: 'Доступ запрещён' });
     await execute('DELETE FROM DEFECT_RECORDS WHERE SHEET_ID = ?', [sheetId]);
     res.status(200).json({});
+  } catch (err) {
+    console.error('[ERROR]', req.method, req.path, err.message);
+    res.status(500).json({ error: 'Внутренняя ошибка сервера' });
+  }
+});
+
+// ── GET /defectHistory — история изменений дефектов листка ───────────────────────────────────────────
+router.get('/defectHistory', async (req, res) => {
+  try {
+    const sheetId  = req.query.sheetId  ? Number(req.query.sheetId)  : null;
+    const defectId = req.query.defectId ? Number(req.query.defectId) : null;
+    if (!sheetId && !defectId)
+      return res.status(400).json({ error: 'Нужен sheetId или defectId' });
+
+    let targetSheetId = sheetId;
+    if (!targetSheetId && defectId) {
+      const defect = await queryOne('SELECT SHEET_ID FROM DEFECT_RECORDS WHERE ID = ?', [defectId]);
+      if (!defect) return res.json([]);
+      targetSheetId = defect.sheet_id;
+    }
+
+    const sheet = await queryOne(
+      'SELECT ID, LINE_ID, FILIAL_ID FROM INSPECTION_SHEETS WHERE ID = ?', [targetSheetId],
+    );
+    if (!sheet) return res.status(404).json({ error: 'Листок не найден' });
+    if (!canAccessLine(req, sheet.line_id) || !canAccessFilial(req, sheet.filial_id))
+      return res.status(403).json({ error: 'Доступ запрещён' });
+
+    const where = defectId
+      ? 'WHERE SHEET_ID = ? AND DEFECT_ID = ?'
+      : 'WHERE SHEET_ID = ?';
+    const params = defectId ? [targetSheetId, defectId] : [targetSheetId];
+
+    const rows = await query(
+      `SELECT FIRST 500 ID, SHEET_ID, DEFECT_ID, ACTION, ACTOR_ID, ACTOR_NAME,
+              ACTOR_ROLE, DEFECT_LABEL, DETAILS, CHANGED_AT
+         FROM DEFECT_HISTORY
+         ${where}
+        ORDER BY CHANGED_AT DESC, ID DESC`,
+      params,
+    );
+
+    res.json(rows.map(toHistory));
   } catch (err) {
     console.error('[ERROR]', req.method, req.path, err.message);
     res.status(500).json({ error: 'Внутренняя ошибка сервера' });

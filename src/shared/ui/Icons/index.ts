@@ -43,6 +43,8 @@ export {
   Calendar        as IconCalendar,
   Moon            as IconMoon,
   Sun             as IconSun,
+  RotateCcw       as IconUndo,
+  History         as IconHistory,
   Settings        as IconSettings,
 } from 'lucide-react';
 

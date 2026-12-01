@@ -41,6 +41,24 @@ async function columnExists(table, column, dbKey) {
   return Number(rows[0]?.cnt ?? 0) > 0;
 }
 
+async function relationExists(table, dbKey) {
+  const rows = await query(
+    'SELECT COUNT(*) AS CNT FROM RDB$RELATIONS WHERE TRIM(RDB$RELATION_NAME) = ?',
+    [table],
+    dbKey,
+  );
+  return Number(rows[0]?.cnt ?? 0) > 0;
+}
+
+async function generatorExists(name, dbKey) {
+  const rows = await query(
+    'SELECT COUNT(*) AS CNT FROM RDB$GENERATORS WHERE TRIM(RDB$GENERATOR_NAME) = ?',
+    [name],
+    dbKey,
+  );
+  return Number(rows[0]?.cnt ?? 0) > 0;
+}
+
 /** Базы, в которых есть справочники линий и дефектов (без отдельной базы пользователей). */
 function filialDbKeys() {
   return MULTI_DB ? FILIAL_DB_IDS.map(String) : [MAIN_DB];
@@ -352,6 +370,32 @@ async function ensureDefectSapCodes(dbKey) {
   if (rows.length > 0) console.log(`[schema] (${dbKey}) defect SAP codes updated: ${rows.length}`);
 }
 
+async function ensureDefectHistory(dbKey) {
+  if (!(await relationExists('DEFECT_HISTORY', dbKey))) {
+    console.log(`[schema] (${dbKey}) create table DEFECT_HISTORY`);
+    await execute(
+      `CREATE TABLE DEFECT_HISTORY (
+         ID           INTEGER      NOT NULL,
+         SHEET_ID     INTEGER      NOT NULL,
+         DEFECT_ID    INTEGER,
+         ACTION       VARCHAR(20)  NOT NULL,
+         ACTOR_ID     VARCHAR(50),
+         ACTOR_NAME   VARCHAR(200),
+         ACTOR_ROLE   VARCHAR(50),
+         DEFECT_LABEL VARCHAR(400),
+         DETAILS      VARCHAR(1000),
+         CHANGED_AT   TIMESTAMP DEFAULT CURRENT_TIMESTAMP NOT NULL,
+         CONSTRAINT PK_DEFECT_HISTORY PRIMARY KEY (ID)
+       )`,
+      [],
+      dbKey,
+    );
+  }
+  if (!(await generatorExists('GEN_DEFECT_HISTORY_ID', dbKey))) {
+    await execute('CREATE GENERATOR GEN_DEFECT_HISTORY_ID', [], dbKey);
+  }
+}
+
 async function ensureSchema() {
   for (const dbKey of allDbKeys()) {
     const name = dbKey === 'main' ? 'основная' : `филиал ${dbKey}`;
@@ -367,6 +411,7 @@ async function ensureSchema() {
     await ensureCustomDefectName(dbKey);
     await ensureDefectSapCode(dbKey);
     await ensureSheetMetaColumns(dbKey);
+    await ensureDefectHistory(dbKey);
     await ensureCustomDefectReference(dbKey);
     await ensureObsoleteLinesRemoved(dbKey);
     await ensureLineNames(dbKey);

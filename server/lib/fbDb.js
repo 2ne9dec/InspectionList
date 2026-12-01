@@ -156,10 +156,14 @@ function queryOne(sql, params = [], dbKey) {
 
 /**
  * Следующий ID из последовательности Firebird (в базе текущего контекста).
- * type: 'sheets' | 'defects'
+ * type: 'sheets' | 'defects' | 'defectHistory'
  */
 async function nextId(type) {
-  const seq = type === 'sheets' ? 'GEN_SHEETS_ID' : 'GEN_DEFECTS_ID';
+  const seq = type === 'sheets'
+    ? 'GEN_SHEETS_ID'
+    : type === 'defectHistory'
+      ? 'GEN_DEFECT_HISTORY_ID'
+      : 'GEN_DEFECTS_ID';
   const row = await queryOne(`SELECT NEXT VALUE FOR ${seq} AS id FROM RDB$DATABASE`);
   if (!row) throw new Error('Не удалось получить следующий ID из последовательности ' + seq);
   return row.id;

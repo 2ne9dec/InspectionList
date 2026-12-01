@@ -1,5 +1,8 @@
 import { rtkApi } from '@/shared/api/rtkApi';
-import type { DefectRecord, DefectCount, CreateDefectParams, EditDefectParams, FixDefectParams } from '../model/types';
+import type {
+  DefectRecord, DefectCount, CreateDefectParams, EditDefectParams, FixDefectParams,
+  DefectHistoryEntry,
+} from '../model/types';
 
 const DEFECT_COUNT_TAG = { type: 'DefectCount' as const, id: 'LIST' };
 
@@ -31,6 +34,13 @@ const defectsApi = rtkApi.injectEndpoints({
           : [{ type: 'Defect', id: 'LIST' }],
     }),
 
+    getDefectHistory: build.query<DefectHistoryEntry[], number>({
+      query: (sheetId) => `/defectHistory?sheetId=${sheetId}`,
+      providesTags: (_result, _err, sheetId) => [
+        { type: 'DefectHistory' as const, id: `SHEET_${sheetId}` },
+      ],
+    }),
+
     createDefect: build.mutation<DefectRecord, CreateDefectParams>({
       query: (body) => ({
         url: '/defectRecords',
@@ -42,6 +52,7 @@ const defectsApi = rtkApi.injectEndpoints({
         { type: 'Defect', id: 'LIST' },
         { type: 'Sheet', id: sheetId },
         DEFECT_COUNT_TAG,
+        'DefectHistory',
       ],
     }),
 
@@ -55,6 +66,22 @@ const defectsApi = rtkApi.injectEndpoints({
         { type: 'Defect', id },
         { type: 'Defect', id: 'LIST' },
         DEFECT_COUNT_TAG,
+        'DefectHistory',
+      ],
+    }),
+
+    /** Вернуть устранённый дефект в активные (очистить дату и исполнителя). */
+    unfixDefect: build.mutation<DefectRecord, { id: number }>({
+      query: ({ id }) => ({
+        url: `/defectRecords/${id}`,
+        method: 'PATCH',
+        body: { isFixed: false, dateFixed: null, inspectorFix: null },
+      }),
+      invalidatesTags: (_result, _err, { id }) => [
+        { type: 'Defect', id },
+        { type: 'Defect', id: 'LIST' },
+        DEFECT_COUNT_TAG,
+        'DefectHistory',
       ],
     }),
 
@@ -67,6 +94,7 @@ const defectsApi = rtkApi.injectEndpoints({
         { type: 'Defect', id },
         { type: 'Defect', id: 'LIST' },
         DEFECT_COUNT_TAG,
+        'DefectHistory',
       ],
     }),
 
@@ -79,6 +107,7 @@ const defectsApi = rtkApi.injectEndpoints({
       invalidatesTags: (_result, _err, { id }) => [
         { type: 'Defect', id },
         { type: 'Defect', id: 'LIST' },
+        'DefectHistory',
       ],
     }),
 
@@ -94,13 +123,14 @@ const defectsApi = rtkApi.injectEndpoints({
           isFixed: status === 'fixed',
           ...(status === 'fixed'
             ? { dateFixed: new Date().toISOString().slice(0, 10), inspectorFix: inspector ?? '' }
-            : {}),
+            : { dateFixed: null, inspectorFix: null }),
         },
       }),
       invalidatesTags: (_result, _err, { id }) => [
         { type: 'Defect', id },
         { type: 'Defect', id: 'LIST' },
         DEFECT_COUNT_TAG,
+        'DefectHistory',
       ],
     }),
 
@@ -125,6 +155,7 @@ const defectsApi = rtkApi.injectEndpoints({
         { type: 'Defect' as const, id },
         { type: 'Defect' as const, id: 'LIST' },
         DEFECT_COUNT_TAG,
+        'DefectHistory',
       ],
     }),
 
@@ -137,6 +168,7 @@ const defectsApi = rtkApi.injectEndpoints({
       invalidatesTags: (_result, _err, { id }) => [
         { type: 'Defect' as const, id },
         { type: 'Defect' as const, id: 'LIST' },
+        'DefectHistory',
       ],
     }),
 
@@ -149,6 +181,7 @@ const defectsApi = rtkApi.injectEndpoints({
       invalidatesTags: (_result, _err, { id }) => [
         { type: 'Defect' as const, id },
         { type: 'Defect' as const, id: 'LIST' },
+        'DefectHistory',
       ],
     }),
 
@@ -157,7 +190,7 @@ const defectsApi = rtkApi.injectEndpoints({
         url: `/defectRecordsBySheet/${sheetId}`,
         method: 'DELETE',
       }),
-      invalidatesTags: [{ type: 'Defect', id: 'LIST' }, DEFECT_COUNT_TAG],
+      invalidatesTags: [{ type: 'Defect', id: 'LIST' }, DEFECT_COUNT_TAG, 'DefectHistory'],
     }),
   }),
 });
@@ -166,8 +199,10 @@ export const {
   useGetDefectCountsQuery,
   useGetAllDefectsQuery,
   useGetDefectsBySheetQuery,
+  useGetDefectHistoryQuery,
   useCreateDefectMutation,
   useFixDefectMutation,
+  useUnfixDefectMutation,
   useDeleteDefectMutation,
   usePatchDefectNotesMutation,
   usePatchDefectStatusMutation,

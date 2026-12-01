@@ -10,6 +10,7 @@ interface DefectSidebarProps {
   defect: DefectRecordFull | null;
   onClose: () => void;
   onFix?: (id: number) => void;
+  onUnfix?: (id: number) => void;
   onDelete?: (id: number) => void;
   /** Исправить ошибочно внесённый дефект (место, вид, фаза и т.д.) */
   onEdit?: (defect: DefectRecordFull) => void;
@@ -25,6 +26,7 @@ export const DefectSidebar = memo(({
   defect,
   onClose,
   onFix,
+  onUnfix,
   onDelete,
   onEdit,
   onSaveInspector,
@@ -64,6 +66,7 @@ export const DefectSidebar = memo(({
             canDelete={canDelete}
             onEdit={onEdit}
             onFix={onFix}
+            onUnfix={onUnfix}
             onDelete={onDelete}
             onClose={onClose}
           />

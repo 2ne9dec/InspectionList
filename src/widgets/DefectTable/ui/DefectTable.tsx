@@ -15,6 +15,8 @@ interface DefectTableProps {
   onFix: (locationKey: string) => void;
   /** Открыть модал копирования для locationKey */
   onCopy: (locationKey: string) => void;
+  /** Вернуть устранённый дефект в активные */
+  onUnfix?: (id: number) => void;
   /** Исправить ошибочно внесённый дефект */
   onEdit?: (defect: DefectRecordFull) => void;
   canEdit?: boolean;
@@ -31,7 +33,7 @@ interface DefectTableProps {
  * рендерятся только видимые опоры. Сентинель — div ПОСЛЕ таблицы
  * (не внутри tbody), чтобы не нарушать table-layout: fixed.
  */
-export const DefectTable = memo(({ sheetId, onRowClick, onFix, onCopy, onEdit, canFix = true, canCopy = true, canDelete = true, canEdit = false }: DefectTableProps) => {
+export const DefectTable = memo(({ sheetId, onRowClick, onFix, onCopy, onUnfix, onEdit, canFix = true, canCopy = true, canDelete = true, canEdit = false }: DefectTableProps) => {
   const {
     isLoading,
     groupedByPole,
@@ -126,6 +128,7 @@ export const DefectTable = memo(({ sheetId, onRowClick, onFix, onCopy, onEdit, c
                 onCopy={onCopy}
                 onDelete={handleDelete}
                 onDeleteAll={handleDeleteAll}
+                onUnfix={onUnfix}
                 onEdit={onEdit}
                 onRowClick={onRowClick}
                 canFix={canFix}

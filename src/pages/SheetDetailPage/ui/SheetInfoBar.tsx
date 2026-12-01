@@ -11,6 +11,7 @@ interface SheetInfoBarProps {
   totalCount: number;
   canExport: boolean;
   onToggleTimeline: () => void;
+  onShowHistory: () => void;
 }
 
 function getRingColor(pct: number): string {
@@ -26,6 +27,7 @@ export const SheetInfoBar = memo(({
   totalCount,
   canExport,
   onToggleTimeline,
+  onShowHistory,
 }: SheetInfoBarProps) => (
   <div className={cls.infoBar}>
     <div className={cls.infoText}>
@@ -48,6 +50,15 @@ export const SheetInfoBar = memo(({
     {totalCount > 0 && (
       <ProgressRing pct={fixedPct} color={getRingColor(fixedPct)} label='исп.' size={52} />
     )}
+
+    <Button
+      variant='secondary'
+      size='s'
+      onClick={onShowHistory}
+      title='История изменений дефектов'
+    >
+      История
+    </Button>
 
     <Button
       variant='secondary'

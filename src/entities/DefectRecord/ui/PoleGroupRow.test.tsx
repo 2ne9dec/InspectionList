@@ -11,6 +11,7 @@ function renderRow(props: Partial<ComponentProps<typeof PoleGroupRow>> = {}) {
   const onDelete = vi.fn();
   const onDeleteAll = vi.fn();
   const onToggle = vi.fn();
+  const onUnfix = vi.fn();
 
   render(
     <table>
@@ -27,6 +28,7 @@ function renderRow(props: Partial<ComponentProps<typeof PoleGroupRow>> = {}) {
           onCopy={onCopy}
           onDelete={onDelete}
           onDeleteAll={onDeleteAll}
+          onUnfix={onUnfix}
           onEdit={onEdit}
           canEdit
           {...props}
@@ -35,7 +37,7 @@ function renderRow(props: Partial<ComponentProps<typeof PoleGroupRow>> = {}) {
     </table>,
   );
 
-  return { onEdit, onFix, onCopy, onDelete, onDeleteAll, onToggle };
+  return { onEdit, onFix, onCopy, onDelete, onDeleteAll, onToggle, onUnfix };
 }
 
 function openMenu() {
@@ -90,6 +92,36 @@ describe('PoleGroupRow', () => {
 
     expect(
       screen.queryByRole('menuitem', { name: /Исправить дефект/ }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('на вкладке устранённых возвращает дефект в работу', () => {
+    const { onUnfix } = renderRow({
+      isFixed: true,
+      records: [
+        makeDefect({ id: 1, defectName: 'Разрушен' }),
+        makeDefect({ id: 2, defectName: 'Трещина' }),
+      ],
+    });
+
+    openMenu();
+
+    const items = within(screen.getByRole('menu')).getAllByRole('menuitem');
+    const unfixItems = items.filter((item) => item.textContent?.startsWith('Вернуть в работу'));
+    expect(unfixItems).toHaveLength(2);
+    expect(unfixItems[0]).toHaveTextContent('Вернуть в работу: Разрушен');
+
+    fireEvent.click(unfixItems[1]);
+    expect(onUnfix).toHaveBeenCalledWith(2);
+  });
+
+  it('без права устранения возврат в работу не показывается', () => {
+    renderRow({ isFixed: true, canFix: false });
+
+    openMenu();
+
+    expect(
+      screen.queryByRole('menuitem', { name: /Вернуть в работу/ }),
     ).not.toBeInTheDocument();
   });
 });

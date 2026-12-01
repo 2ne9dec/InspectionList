@@ -1,0 +1,66 @@
+.center {
+  display: flex;
+  justify-content: center;
+  padding: var(--space-4);
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  max-height: var(--layout-500);
+  overflow-y: auto;
+  padding-right: var(--space-1);
+}
+
+.item {
+  padding: var(--space-2);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radii);
+  background: var(--color-bg-page);
+}
+
+.head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.action {
+  font-size: var(--font-size-s);
+  font-weight: var(--font-weight-bold);
+  color: var(--color-text-primary);
+}
+
+.when {
+  flex-shrink: 0;
+  font-size: var(--font-size-xs);
+  color: var(--color-text-muted);
+}
+
+.label {
+  margin-top: var(--space-1);
+  font-size: var(--font-size-s);
+  color: var(--color-text-primary);
+  word-break: break-word;
+}
+
+.meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  margin-top: var(--space-1);
+  font-size: var(--font-size-xs);
+  color: var(--color-text-secondary);
+}
+
+.actor {
+  font-weight: var(--font-weight-medium);
+}
+
+.details::before {
+  content: '·';
+  margin-right: var(--space-1);
+  color: var(--color-text-muted);
+}

@@ -84,6 +84,6 @@ const baseQueryWith401: BaseQueryFn<
 export const rtkApi = createApi({
   reducerPath: 'api',
   baseQuery:   baseQueryWith401,
-  tagTypes:    ['References', 'Sheet', 'Sheets', 'Defect', 'Defects', 'DefectCount', 'User', 'Permissions'],
+  tagTypes:    ['References', 'Sheet', 'Sheets', 'Defect', 'Defects', 'DefectCount', 'DefectHistory', 'User', 'Permissions'],
   endpoints:   () => ({}),
 });

@@ -5,14 +5,18 @@ export type {
   CreateDefectParams,
   EditDefectParams,
   FixDefectParams,
+  DefectHistoryAction,
+  DefectHistoryEntry,
 } from './model/types';
 
 export {
   useGetDefectCountsQuery,
   useGetAllDefectsQuery,
   useGetDefectsBySheetQuery,
+  useGetDefectHistoryQuery,
   useCreateDefectMutation,
   useFixDefectMutation,
+  useUnfixDefectMutation,
   useDeleteDefectMutation,
   usePatchDefectNotesMutation,
   usePatchDefectStatusMutation,
@@ -24,6 +28,7 @@ export {
 
 export { PoleGroupRow } from './ui/PoleGroupRow';
 export { useDeleteDefect } from './model/useDeleteDefect';
+export { useUnfixDefect } from './model/useUnfixDefect';
 export { getLocationKey, formatLocationLabel, locationKeyType } from './lib/locationKey';
 
 export { enrichDefects } from './lib/enrichDefects';

@@ -18,6 +18,7 @@ interface DefectSubRowProps {
   onCopy: (key: string) => void;
   onDelete: (id: number) => void;
   onDeleteAll: (ids: number[]) => void;
+  onUnfix?: (id: number) => void;
   onEdit?: (defect: DefectRecordFull) => void;
   onRowClick?: (defect: DefectRecordFull) => void;
   canFix?: boolean;
@@ -38,6 +39,7 @@ export const DefectSubRow = memo(({
   onCopy,
   onDelete,
   onDeleteAll,
+  onUnfix,
   onEdit,
   onRowClick,
   canFix = true,
@@ -49,6 +51,13 @@ export const DefectSubRow = memo(({
   const subKebabItems = [
     ...(!isFixed && canFix
       ? [{ id: 'fix', label: 'Устранить', onClick: () => onFixOne(ids[0]) }]
+      : []),
+    ...(isFixed && canFix && onUnfix
+      ? records.filter((r) => ids.includes(r.id)).map((r) => ({
+        id: `unfix-${r.id}`,
+        label: ids.length > 1 && r.phaseName ? `Вернуть (фаза ${r.phaseName})` : 'Вернуть в работу',
+        onClick: () => onUnfix(r.id),
+      }))
       : []),
     ...(canCopy ? [{ id: 'copy', label: 'Копировать', onClick: () => onCopy(locationKey) }] : []),
     // Несколько фаз — отдельная запись на каждую фазу: свой пункт для каждой.
